@@ -107,11 +107,41 @@
     ];
 
     const RUN_BREAK = { id: "run", label: "🏃 RUN", title: "Your Run", color: "#34D399", isRun: true };
-    const ALL_STEPS = [
-      ...SECTIONS.slice(0, 4).map((s) => ({ ...s, isSection: true })),
-      RUN_BREAK,
-      { ...SECTIONS[4], isSection: true },
-    ];
+
+    // Indoor swaps for the gym: only the drills that need a field or cones change.
+    // Exercise ids, count (19) and durations stay the same, so progress and the
+    // "X/19" session log work for both venues. Needs a mat and ~3 m of clear floor.
+    const INDOOR_SWAPS = {
+      jog: { label: "A. Jog on the Spot", cue: "March 10 sec, then easy jog. Quiet feet, hip/knee/ankle aligned" },
+      shuttle: { label: "B. Side Shuffle", cue: "Athletic stance, 3–4 sidesteps each way. Switch lead leg halfway" },
+      backward: { label: "C. Backward Walk", cue: "On toes, slight knee bend, short steps. Look behind you. Floor only, never on the treadmill" },
+      lunges: { label: "A. Reverse Lunges", cue: "On the spot, step back, alternate legs. Front knee over ankle, no caving inward" },
+      bridge: { cue: "On a mat. Drive through heel, hips up, squeeze glutes, alternate sides" },
+      toeRaises: { cue: "30 reps each side, flat floor, fingertips on a wall for balance" },
+      lateralHops: { cue: "Over a floor line, no cone. Soft landing, balls of feet, knees bent — BOTH FEET ONLY" },
+      fwdHops: { cue: "Over a floor line, both feet. Slight knee bend, don't snap straight" },
+      vertJumps: { cue: "Check overhead clearance. Straight up, soft landing on balls of feet" },
+      fwdRun: { label: "A. Fast Feet + 3-step stop", cue: "5 sec fast feet on the spot, 3 steps forward and stop. Walk back, repeat. Knee not over toe" },
+      lateralDiag: { label: "B. Lateral Shuffle + Hold", cue: "3 quick sidesteps, plant outside foot, hold 2 sec, go back. No knock-knees" },
+      highKnees: { cue: "On the spot: 30 sec knees to chest, then 30 sec heels to glutes" },
+    };
+
+    const VENUES = {
+      outdoor: { name: "Outdoor", place: "Park", icon: "🌳" },
+      indoor: { name: "Indoor", place: "NSOP gym", icon: "🏢" },
+    };
+
+    function buildSteps(venue) {
+      const steps = SECTIONS.map((s) => ({
+        ...s,
+        isSection: true,
+        exercises: venue === "indoor"
+          ? s.exercises.map((ex) => ({ ...ex, ...INDOOR_SWAPS[ex.id] }))
+          : s.exercises,
+      }));
+      return [...steps.slice(0, 4), RUN_BREAK, steps[4]];
+    }
+    const STEPS_BY_VENUE = { outdoor: buildSteps("outdoor"), indoor: buildSteps("indoor") };
 
     function formatTime(s) {
       const m = Math.floor(s / 60);
@@ -137,6 +167,7 @@
 
     function PEPTracker() {
       const [phase, setPhase] = useState("intro");
+      const [venue, setVenue] = useState("outdoor");
       const [stepIdx, setStepIdx] = useState(0);
       const [exIdx, setExIdx] = useState(0);
       const [timeLeft, setTimeLeft] = useState(null);
@@ -152,6 +183,8 @@
       const audioCtxRef = useRef(null);
       const wakeLockRef = useRef(null);
 
+      const ALL_STEPS = STEPS_BY_VENUE[venue];
+      const isIndoor = venue === "indoor";
       const currentStep = ALL_STEPS[stepIdx];
       const currentEx = currentStep?.isSection && !currentStep?.isRun ? currentStep.exercises[exIdx] : null;
 
@@ -392,6 +425,19 @@
             <div style={{ fontSize: 13, color: "#64748b", lineHeight: 1.7, marginBottom: 24 }}>
               5 sections · ~15–20 min · Guided timers
             </div>
+            <div style={{ display: "flex", gap: 10, marginBottom: 12 }}>
+              {Object.entries(VENUES).map(([key, v]) => (
+                <button key={key} aria-pressed={venue === key} style={{ ...s.painBtn(venue === key), flex: 1, padding: "12px 0", lineHeight: 1.6 }} onClick={() => setVenue(key)}>
+                  {v.icon} {v.name}
+                  <div style={{ fontSize: 11, fontWeight: 400 }}>{v.place}</div>
+                </button>
+              ))}
+            </div>
+            {isIndoor && (
+              <div style={{ fontSize: 12, color: "#94a3b8", lineHeight: 1.7, marginBottom: 12 }}>
+                Mat + ~3 m of clear floor · No cones · Treadmill for the run only
+              </div>
+            )}
             <div style={{ background: "#f59e0b18", border: "1px solid #f59e0b44", borderRadius: 12, padding: 14, marginBottom: 12, textAlign: "left", fontSize: 12, color: "#fbbf24", lineHeight: 1.7 }}>
               ⚠️ Pain must stay ≤ 2–3/10 · All plyometrics = 2 LEGS ONLY · Soft landings always
             </div>
@@ -425,6 +471,7 @@
                 {totalChecked}/{totalExercises} exercises done
               </div>
               <div style={{ fontSize: 12, color: "#475569", marginTop: 4 }}>Note your pain & log this manually for now</div>
+              <div style={{ ...s.badge, display: "inline-block", marginTop: 10 }}>{VENUES[venue].icon} {VENUES[venue].name} · {VENUES[venue].place}</div>
             </div>
 
             <label style={s.label}>Pain During Session (0–10)</label>
@@ -464,9 +511,10 @@
           </div>
           <div style={{ ...s.card, textAlign: "center", padding: "40px 24px" }}>
             <div style={{ fontSize: 48, marginBottom: 12 }}>🏃</div>
-            <div style={{ fontSize: 22, fontWeight: 700, color: "#f1f5f9", marginBottom: 8 }}>Go for your run</div>
+            <div style={{ fontSize: 22, fontWeight: 700, color: "#f1f5f9", marginBottom: 8 }}>{isIndoor ? "Treadmill run" : "Go for your run"}</div>
             <div style={{ fontSize: 13, color: "#64748b", lineHeight: 1.7, marginBottom: 28 }}>
               Follow your physio's run plan.<br />
+              {isIndoor && <>Walk 2 min first, then build to an easy pace.<br />Keep the incline flat (0–1%): hills load the Achilles.<br />Clip on the safety key. Note distance and time before you reset.<br /></>}
               Come back when done for stretching.
             </div>
             <button style={{ ...s.btn("#34D399", false), flex: "unset", width: "100%", padding: "14px 0" }} onClick={nextStep}>
@@ -524,7 +572,7 @@
           </div>
 
           <div style={s.card}>
-            <div style={s.sectionPill(color)}>{currentStep.label} — {currentStep.title}</div>
+            <div style={s.sectionPill(color)}>{currentStep.label} — {currentStep.title}{isIndoor ? " · Indoor" : ""}</div>
             <div style={s.bigTitle}>{currentEx?.label}</div>
             <div style={s.cue}>{currentEx?.cue}</div>
 

@@ -15,6 +15,13 @@ pep-tracker-pwa/
 └── icon-512.png
 ```
 
+## Outdoor / indoor
+
+Pick **Outdoor (Park)** or **Indoor (NSOP gym)** on the start screen. Indoor swaps the
+drills that need a field or cones for on-the-spot versions (mat + ~3 m of floor) and
+turns the run into a treadmill run. Both have the same 19 exercises and timings.
+The swaps live in `INDOOR_SWAPS` in `index.html`. They have not been reviewed by a physio.
+
 ## Deploy in 60 seconds (Netlify Drop)
 
 1. Open https://app.netlify.com/drop in a browser
